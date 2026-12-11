@@ -29,5 +29,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - run: pip install -r backend/requirements-dev.txt 'langgraph==0.6.11' 'langchain-core>=0.3.75,<0.4'
-      - run: python -m pytest backend/tests/test_integrations.py backend/tests/test_evidence_assessment.py -k langgraph
+      - run: pip install -r backend/requirements-dev.txt 'langgraph==0.6.11' 'langchain-core>=0.3.75,<0.4' 'qdrant-client>=1.14,<2'
+      - run: python -m pytest backend/tests/test_integrations.py backend/tests/test_evidence_assessment.py backend/tests/test_domain_profile.py -k 'langgraph or qdrant'

@@ -1,6 +1,6 @@
 # 90-second capability walkthrough
 
-Use a running installation, not a fabricated output. Do not show credentials, provider keys, `.env`, private documents or customer names.
+Use a running installation initialized with `python scripts/bootstrap.py --with-sample-data` and started with `python scripts/serve.py --with-sample-data`. These explicit flags select the bundled demonstration taxonomy and UI; ordinary startup uses `general`. Do not show credentials, provider keys, `.env`, private documents or customer names.
 
 ## 0–25 seconds: evidence-seeking answer
 

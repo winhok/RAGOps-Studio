@@ -15,7 +15,8 @@ router = APIRouter(prefix='/api')
 
 @router.get('/session')
 def session(request: Request, principal: Principal=Depends(current_principal)):
-    return {'principal': principal.model_dump(), 'runtime': request.app.state.runtime.settings.public_runtime()}
+    rt = request.app.state.runtime
+    return {'principal': principal.model_dump(), 'runtime': rt.settings.public_runtime(rt.profile)}
 
 @router.post('/chat')
 def chat(request: Request, payload: ChatRequest, principal: Principal=Depends(current_principal)):
@@ -42,7 +43,7 @@ def update_document(request: Request, document_id: str, payload: SaveDocumentReq
     return rt.store.publish(principal, payload, rt.embeddings, rt.index, document_id, must_exist=True)
 
 @router.post('/documents/upload')
-def upload_document(request: Request, file: UploadFile=File(...), title: str=Form(...), department_id: str=Form('customer-service'), visibility: str=Form('company'), evidence_type: str=Form('general'), additional_evidence_types: str=Form(''), effective_at: str=Form(''), expires_at: str=Form(''), document_id: str=Form(''), expected_version: int | None=Form(None), principal: Principal=Depends(require_admin)):
+def upload_document(request: Request, file: UploadFile=File(...), title: str=Form(...), department_id: str | None=Form(None), visibility: str=Form('company'), evidence_type: str | None=Form(None), additional_evidence_types: str=Form(''), effective_at: str=Form(''), expires_at: str=Form(''), document_id: str=Form(''), expected_version: int | None=Form(None), principal: Principal=Depends(require_admin)):
     rt = request.app.state.runtime
     raw = file.file.read(rt.settings.max_upload_bytes + 1)
     if len(raw) > rt.settings.max_upload_bytes:
@@ -70,8 +71,11 @@ def delete_document(request: Request, document_id: str, expected_version: int=Qu
 
 @router.post('/evaluate')
 def evaluate(request: Request, payload: EvaluateRequest, principal: Principal=Depends(require_admin)):
-    dataset = json.loads((request.app.state.runtime.settings.root / 'data/benchmark.json').read_text(encoding='utf-8'))
+    rt = request.app.state.runtime
+    if not rt.settings.sample_data:
+        raise AppError('The sample evaluation dataset is not enabled')
+    dataset = json.loads((rt.settings.root / 'data/benchmark.json').read_text(encoding='utf-8'))
     cases = [BenchmarkCase(row['query'], tuple(row['relevant_source_ids']), tuple(row.get('expected_keywords', []))) for row in dataset if row['tenant_id'] == principal.tenant_id]
     if not cases:
         raise AppError('No bundled regression dataset exists for this tenant')
-    return Evaluator(request.app.state.runtime.pipeline).evaluate(cases, principal, payload.k)
+    return Evaluator(rt.pipeline).evaluate(cases, principal, payload.k, dataset='synthetic-policy-regression-v2')

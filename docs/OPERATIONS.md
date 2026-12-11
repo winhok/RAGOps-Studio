@@ -16,9 +16,11 @@ The credentials file holds five operator-generated accounts:
 
 `galaxy-retail` is seeded only as a cross-tenant negative-control corpus. It has no default interactive account. Existing credentials and existing source revisions are preserved on repeated bootstrap. To revoke access, remove its digest entry from the operator-owned registry; the file is resolved on each request. Do not expose the `.secrets` or `.state` directories through a web server.
 
-## Switching embeddings or vector databases
+## Switching profiles, embeddings or vector databases
 
-Do not reuse vectors from a different model or dimensionality. Set a new `RAGOPS_STATE_DIR` **and** `VECTOR_COLLECTION`, then ingest the intended source files again. The state fingerprint rejects incompatible switches. A local restore requires the SQLite database and immutable source directory together. External indexes are additional state and must remain consistent or be rebuilt.
+Set `RAGOPS_DOMAIN_PROFILE` to a file readable by the service. An unset path selects the built-in `general` profile; an invalid explicit path or file stops startup. To keep an existing demo installation working, set `RAGOPS_DOMAIN_PROFILE=data/domain_profile.json` and `RAGOPS_SAMPLE_DATA=true` before upgrading. The eight labels are unchanged and existing local index fingerprints remain valid with the same provider configuration.
+
+Do not reuse embeddings from another model, endpoint or dimensionality. Set a new `RAGOPS_STATE_DIR` **and** `VECTOR_COLLECTION`, then ingest sources with the intended labels. The state fingerprint rejects incompatible switches, including old OpenAI index state that cannot establish which embedding endpoint created its vectors. For a production cutover, retain the previous application, profile/configuration, SQLite database, immutable source directory and external collection together. Agree how writes and revision history are preserved before switching traffic. Restore that entire previous set if validation fails; do not delete the old collection during preparation.
 
 ## Running the React console
 
@@ -45,6 +47,8 @@ The frontend uses React 19, TypeScript 5.8 and Vite. TypeScript strict mode is e
 The Dockerfile uses a Node build stage for the React console and copies only `frontend/dist` into the final non-root Python image.
 
 ```bash
+export RAGOPS_DOMAIN_PROFILE=data/domain_profile.json
+export RAGOPS_SAMPLE_DATA=true
 docker compose build
 docker compose run --rm app python scripts/bootstrap.py --with-sample-data
 docker compose run --rm app cat .secrets/access-credentials.txt
@@ -53,6 +57,8 @@ docker compose logs -f app
 ```
 
 The plaintext credential command is for the local operator only. Named volumes retain application state and identities. The port is bound to loopback. The image runs one non-root worker; do not increase worker/replica counts without redesigning the publication lock and state coordination.
+
+For Qdrant or LangGraph, build with `RAGOPS_INSTALL_INTEGRATIONS=true` and supply the provider runtime environment through an operator-owned Compose override or secret injection. Use paths inside the container and a network-reachable vector address: `127.0.0.1` inside the app container does not refer to the host. Keep custom JSON files on a read-only mount and persistent state inside the named volume.
 
 The optional `infra/milvus.compose.yml` is the local standalone integration stack with loopback port bindings. It retains local MinIO defaults for reproducibility. Do not publish these ports or reuse those credentials in a hosted service.
 

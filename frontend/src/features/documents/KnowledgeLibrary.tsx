@@ -1,5 +1,5 @@
 import type { DocumentRecord, Session } from '../../types';
-import { label, Pill } from '../../ui';
+import { evidenceTypeLabel, Pill } from '../../ui';
 
 interface Props {
   session: Session;
@@ -21,6 +21,7 @@ function statusFor(document: DocumentRecord) {
 
 export function KnowledgeLibrary({ session, documents, busy, onNew, onRefresh, onOpenSource, onEdit, onHistory, onDelete }: Props) {
   const isAdmin = session.principal.role === 'admin';
+  const { domain_profile, evidence_types } = session.runtime;
 
   return (
     <>
@@ -28,7 +29,7 @@ export function KnowledgeLibrary({ session, documents, busy, onNew, onRefresh, o
         <div>
           <span className="eyebrow">SOURCE GOVERNANCE</span>
           <h1>Knowledge library</h1>
-          <p>One active revision. Clear ownership. Retrievable evidence.</p>
+          <p>Evidence profile <strong>{domain_profile}</strong></p>
         </div>
         {isAdmin ? <button className="button primary" data-action="new-document" onClick={onNew} disabled={busy}>＋ Add document</button> : <Pill>Read-only access</Pill>}
       </div>
@@ -51,7 +52,7 @@ export function KnowledgeLibrary({ session, documents, busy, onNew, onRefresh, o
                         <span><strong>{document.title}</strong><small>{document.chunk_count} chunk{document.chunk_count === 1 ? '' : 's'} · {document.id}</small></span>
                       </button>
                     </td>
-                    <td>{label(document.evidence_type)}</td>
+                    <td>{evidenceTypeLabel(document.evidence_type, evidence_types)}</td>
                     <td><Pill>{document.visibility === 'company' ? 'Company' : document.department_id}</Pill></td>
                     <td><span className="revision">v{document.version}</span></td>
                     <td><Pill type={status.type}>{status.text}</Pill></td>

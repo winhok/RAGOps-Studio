@@ -25,7 +25,8 @@ def principal(tenant="bluewhale", role="admin", department="platform", user="adm
 
 @pytest.fixture
 def settings(tmp_path):
-    return Settings(root=ROOT, state_dir=tmp_path / "state", principals_file=tmp_path / "principals.json")
+    return Settings(root=ROOT, state_dir=tmp_path / "state", principals_file=tmp_path / "principals.json",
+                    domain_profile=Path("data/domain_profile.json"), sample_data=True)
 
 
 @pytest.fixture

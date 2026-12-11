@@ -1,7 +1,7 @@
 import { useEffect, type FormEvent, type MouseEvent } from 'react';
 import type { DocumentRecord, Session } from '../../types';
 import type { ModalState } from '../../modalTypes';
-import { evidenceTypes, Feedback, formatDate, label, Pill } from '../../ui';
+import { Feedback, formatDate, label, Pill } from '../../ui';
 
 interface Props {
   modal: Exclude<ModalState, null>;
@@ -21,6 +21,10 @@ function EditForm({ document, session, busy, onClose, onPublish }: {
   onClose: () => void;
   onPublish: (form: FormData) => Promise<void>;
 }) {
+  const { evidence_types: evidenceTypes, default_evidence_type: defaultEvidenceType } = session.runtime;
+  const previousEvidenceType = document?.evidence_type;
+  const needsReplacement = previousEvidenceType !== undefined && !evidenceTypes.includes(previousEvidenceType);
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!busy) void onPublish(new FormData(event.currentTarget));
@@ -35,11 +39,20 @@ function EditForm({ document, session, busy, onClose, onPublish }: {
         <input type="hidden" name="expected_version" value={document?.version ?? ''} />
         <label>Title<input name="title" required maxLength={120} defaultValue={document?.title ?? ''} /></label>
         <div className="form-grid">
-          <label>Evidence type
-            <select name="evidence_type" defaultValue={document?.evidence_type ?? 'general'}>
-              {evidenceTypes.map((value) => <option key={value} value={value}>{label(value)}</option>)}
-            </select>
-          </label>
+          <div>
+            <label>Evidence type
+              <select
+                name="evidence_type"
+                required
+                defaultValue={needsReplacement ? '' : previousEvidenceType ?? defaultEvidenceType}
+                aria-describedby={needsReplacement ? 'previous-evidence-type' : undefined}
+              >
+                {needsReplacement ? <option value="" disabled>Choose a replacement</option> : null}
+                {evidenceTypes.map((value) => <option key={value} value={value}>{label(value)}</option>)}
+              </select>
+            </label>
+            {needsReplacement ? <p id="previous-evidence-type" className="muted small-text">Previous type <code>{previousEvidenceType}</code> is outside this profile.</p> : null}
+          </div>
           <label>Department<input name="department_id" required pattern="([A-Za-z0-9_]|-){1,64}" defaultValue={document?.department_id ?? session.principal.department_id} /></label>
           <label>Visibility
             <select name="visibility" defaultValue={document?.visibility ?? 'company'}>
@@ -49,7 +62,14 @@ function EditForm({ document, session, busy, onClose, onPublish }: {
           </label>
           <label>Effective at (ISO 8601)<input name="effective_at" required defaultValue={document?.effective_at ?? new Date().toISOString()} /></label>
         </div>
-        <label>Also covers (optional evidence types)<input name="additional_evidence_types" defaultValue={document?.additional_evidence_types?.join(', ') ?? ''} placeholder="arrival_rule, material_requirement" /></label>
+        <label>Also covers (optional evidence types)
+          <input
+            name="additional_evidence_types"
+            defaultValue={document?.additional_evidence_types?.join(', ') ?? ''}
+            aria-describedby="additional-evidence-help"
+          />
+        </label>
+        <p id="additional-evidence-help" className="muted small-text">Use comma-separated IDs from this profile ({evidenceTypes.join(', ')}).</p>
         <label>Expires at (optional)<input name="expires_at" defaultValue={document?.expires_at ?? ''} placeholder="2027-01-01T00:00:00+00:00" /></label>
         <label>Markdown / text content<textarea name="content" rows={7} maxLength={150000} defaultValue={document?.content ?? ''} /></label>
         <label>Or upload a source file<input type="file" name="file" accept=".md,.txt,.pdf,.docx" /></label>
@@ -94,6 +114,10 @@ export function DocumentModal({ modal, session, busy, error, notice, onClose, on
         <span className="eyebrow">STORED SOURCE · VERSION {document.version}</span>
         <h2>{document.title}</h2>
         <div className="source-metadata"><Pill>{document.visibility}</Pill><Pill>{document.department_id}</Pill><Pill type={document.active ? 'green' : 'neutral'}>{document.active ? 'Active' : 'Inactive'}</Pill></div>
+        <p className="muted">Evidence type <code>{document.evidence_type}</code></p>
+        {document.additional_evidence_types?.length ? (
+          <p className="muted">Also covers <code>{document.additional_evidence_types.join(', ')}</code></p>
+        ) : null}
         <p className="mono small-text">{document.source_path}</p>
         <pre className="source-content">{document.content}</pre>
         <div className="checksum"><span>SHA-256</span><code>{document.checksum}</code></div>

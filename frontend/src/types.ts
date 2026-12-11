@@ -18,7 +18,12 @@ export interface Runtime {
 }
 export interface Session {
     principal: Principal;
-    runtime: Runtime;
+    runtime: Runtime & {
+        domain_profile: string;
+        evidence_types: string[];
+        default_evidence_type: string;
+        sample_data: boolean;
+    };
 }
 export interface DocumentRecord {
     id: string;

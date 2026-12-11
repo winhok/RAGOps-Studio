@@ -2,17 +2,6 @@ import type { ReactNode } from 'react';
 
 export type Tab = 'ask' | 'documents' | 'trace' | 'evaluation';
 
-export const evidenceTypes = [
-  'review_rule',
-  'material_requirement',
-  'arrival_rule',
-  'maintenance_policy',
-  'finance_policy',
-  'service_workflow',
-  'promotion_policy',
-  'general',
-] as const;
-
 export const sampleQuestions = [
   ['Multi-source', '订单 A2026 的咖啡机退款金额是 3500 元，需要人工审核吗？准备材料时还要注意什么？'],
   ['Clarification', '我的咖啡机想申请退款，需要人工审核吗？'],
@@ -37,6 +26,10 @@ export const labels: Record<Tab, string> = {
 
 export function label(value: string) {
   return value.replaceAll('_', ' ');
+}
+
+export function evidenceTypeLabel(value: string, evidenceTypes: string[]) {
+  return evidenceTypes.includes(value) ? label(value) : value;
 }
 
 export function score(value: number | null) {

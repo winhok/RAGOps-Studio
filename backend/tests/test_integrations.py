@@ -9,7 +9,7 @@ from app.services.graph import WorkflowNodes, build_rag_graph, initial_state
 def test_langgraph_runs_the_same_real_retrieval_nodes(populated, admin):
     pytest.importorskip("langgraph.graph", reason="Optional LangGraph SDK is not installed")
     pytest.importorskip("langchain_core.tools", reason="Optional LangChain SDK is not installed")
-    nodes = WorkflowNodes(populated.models, populated.retriever, admin, populated.store, use_langchain=True)
+    nodes = WorkflowNodes(populated.models, populated.retriever, admin, populated.store, profile=populated.profile, use_langchain=True)
     state = build_rag_graph(nodes, "langgraph").invoke(initial_state("退款金额 3500 元，需要人工审核吗？还需要什么材料？"))
     assert state["outcome"] == "answered"
     assert state["search_attempts"] == 2
@@ -43,7 +43,7 @@ def test_live_zhipu_embeddings_rerank_and_chat(settings):
     from app.services.runtime import Runtime
     from bootstrap import seed
     from conftest import principal
-    configured = Settings(root=settings.root, state_dir=settings.state_dir, principals_file=settings.principals_file,
+    configured = Settings(root=settings.root, state_dir=settings.state_dir, principals_file=settings.principals_file, domain_profile=settings.domain_profile,
         model_provider="zhipu", embedding_provider="zhipu", rerank_provider="zhipu", zhipu_api_key=os.environ["ZHIPU_API_KEY"],
         chat_model=os.environ["CHAT_MODEL"], embedding_model=os.environ["EMBEDDING_MODEL"], dimensions=512)
     rt = Runtime(configured)

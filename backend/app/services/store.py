@@ -14,17 +14,19 @@ from typing import Iterator
 from app.api.schemas import SaveDocumentRequest
 from app.core.auth import can_read
 from app.core.chunking import chunk_document, normalize_markdown
+from app.core.domain import DEFAULT_DOMAIN_PROFILE, DomainProfile
 from app.core.errors import AppError, Conflict, Forbidden, NotFound
 from app.core.models import Chunk, Document, Principal, iso_now, utcnow
 
 class SQLiteDocumentStore:
     """Revision metadata is authoritative; vector indexes hold immutable chunk revisions."""
 
-    def __init__(self, path: Path | str, *, max_active_chunks: int=5000):
+    def __init__(self, path: Path | str, *, max_active_chunks: int=5000, profile: DomainProfile=DEFAULT_DOMAIN_PROFILE):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.source_root = self.path.parent / 'sources'
         self.max_active_chunks = max_active_chunks
+        self.profile = profile
         self._writer = threading.RLock()
         with self.connection() as conn:
             old = conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='documents'").fetchone()
@@ -90,6 +92,11 @@ class SQLiteDocumentStore:
     def publish(self, principal: Principal, data: SaveDocumentRequest, embedding, index, document_id: str | None=None, *, must_exist: bool=False) -> dict:
         if principal.role != 'admin':
             raise Forbidden('Administrator role required')
+        evidence_type = data.evidence_type or self.profile.default_evidence_type
+        if not self.profile.allowed_evidence_types.issuperset([evidence_type, *data.additional_evidence_types]):
+            raise AppError('Document metadata contains evidence outside the domain profile')
+        department_id = data.department_id or principal.department_id
+        additional_evidence_types = [kind for kind in data.additional_evidence_types if kind != evidence_type]
         document_id = document_id or f'doc_{uuid.uuid4().hex[:16]}'
         for value in (principal.tenant_id, document_id):
             if not re.fullmatch('[A-Za-z0-9_-]{1,96}', value):
@@ -98,7 +105,7 @@ class SQLiteDocumentStore:
         if not content:
             raise AppError('Document contains no usable text')
         checksum = hashlib.sha256(content.encode()).hexdigest()
-        identity = (checksum, data.title, data.department_id, data.visibility, data.evidence_type, data.effective_at.isoformat(), data.expires_at.isoformat() if data.expires_at else None, tuple(data.additional_evidence_types))
+        identity = (checksum, data.title, department_id, data.visibility, evidence_type, data.effective_at.isoformat(), data.expires_at.isoformat() if data.expires_at else None, tuple(additional_evidence_types))
         with self._writer:
             with self.connection() as conn:
                 rows = conn.execute('SELECT * FROM revisions WHERE tenant_id=? AND document_id=? ORDER BY version DESC', (principal.tenant_id, document_id)).fetchall()
@@ -113,7 +120,7 @@ class SQLiteDocumentStore:
                 previous = (active.checksum, active.title, active.department_id, active.visibility, active.evidence_type, active.effective_at, active.expires_at, tuple(active.additional_evidence_types))
                 if identity == previous:
                     return {'status': 'skipped', 'document': document_summary(active), 'duplicate': True}
-            doc = Document(id=document_id, revision_id=f'rev_{uuid.uuid4().hex}', tenant_id=principal.tenant_id, title=data.title, content=content, version=version, checksum=checksum, department_id=data.department_id, visibility=data.visibility, evidence_type=data.evidence_type, effective_at=data.effective_at.isoformat(), expires_at=data.expires_at.isoformat() if data.expires_at else None, source_path=f'{principal.tenant_id}/{document_id}/v{version}.md', additional_evidence_types=data.additional_evidence_types)
+            doc = Document(id=document_id, revision_id=f'rev_{uuid.uuid4().hex}', tenant_id=principal.tenant_id, title=data.title, content=content, version=version, checksum=checksum, department_id=department_id, visibility=data.visibility, evidence_type=evidence_type, effective_at=data.effective_at.isoformat(), expires_at=data.expires_at.isoformat() if data.expires_at else None, source_path=f'{principal.tenant_id}/{document_id}/v{version}.md', additional_evidence_types=additional_evidence_types)
             chunks = chunk_document(doc)
             if not chunks:
                 raise AppError('Document contains headings but no indexable body')
@@ -172,13 +179,18 @@ class SQLiteDocumentStore:
             conn.execute('UPDATE revisions SET active=0 WHERE tenant_id=? AND document_id=?', (principal.tenant_id, document_id))
         return {'status': 'deleted'}
 
-    def snapshot(self, principal: Principal, evidence_type: str | None=None) -> list[Chunk]:
+    def snapshot(self, principal: Principal, evidence_type: str | None=None, *, allowed_evidence_types: frozenset[str] | None=None) -> list[Chunk]:
         # The same authorized snapshot constrains local BM25, dense search, and both external ANN requests.
         sql = 'SELECT c.payload FROM chunks c JOIN revisions r ON c.revision_id=r.revision_id WHERE r.active=1 AND c.tenant_id=?'
         params: list = [principal.tenant_id]
         if principal.role != 'admin':
             sql += " AND (c.visibility='company' OR c.department_id=?)"
             params.append(principal.department_id)
+        if allowed_evidence_types is not None:
+            if not allowed_evidence_types:
+                return []
+            sql += ' AND c.evidence_type IN (' + ','.join('?' for _ in allowed_evidence_types) + ')'
+            params.extend(sorted(allowed_evidence_types))
         if evidence_type and evidence_type != 'general':
             sql += " AND (c.evidence_type=? OR EXISTS (SELECT 1 FROM json_each(c.payload, '$.additional_evidence_types') WHERE value=?))"
             params.extend([evidence_type, evidence_type])

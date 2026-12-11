@@ -1,5 +1,11 @@
 # Validation record
 
+## Domain profile refactor — local checks
+
+- Python 3.13: **111 passed, 2 skipped** with the optional LangGraph and Qdrant SDKs installed. The skipped checks require live Milvus and Zhipu. The new coverage includes an English SaaS document-to-citation flow, rejected taxonomy values at runtime boundaries, and startup rejection for invalid profiles.
+- TypeScript typecheck, Vite production build and backend Python compilation passed. The built demo passed **18** browser checks against a temporary local API and database with no browser errors.
+- OpenAI chat/embedding request contracts use mocked HTTP; Qdrant filtering uses the real SDK with in-memory state. Neither check establishes hosted-service availability or production accuracy. Remote CI, containers and deployments were not verified for this change.
+
 ## Local structured-source validation — 2026-09-29
 
 | Check | Result |

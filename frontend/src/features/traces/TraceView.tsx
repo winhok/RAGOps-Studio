@@ -1,15 +1,16 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Trace } from '../../types';
-import { label, Pill, score } from '../../ui';
+import { evidenceTypeLabel, label, Pill, score } from '../../ui';
 import { Timeline } from './Timeline';
 
 interface Props {
   trace: Trace | null;
+  evidenceTypes: string[];
   busy: boolean;
   onLoadTrace: (traceId: string) => Promise<void>;
 }
 
-export function TraceView({ trace, busy, onLoadTrace }: Props) {
+export function TraceView({ trace, evidenceTypes, busy, onLoadTrace }: Props) {
   const [traceId, setTraceId] = useState(trace?.trace_id ?? '');
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function TraceView({ trace, busy, onLoadTrace }: Props) {
           {trace.searches.map((round) => (
             <div className="panel round" key={`${round.attempt}-${round.evidence_type}`}>
               <div className="panel-heading">
-                <h3>Round {round.attempt} <span className="muted">/ {label(round.evidence_type)}</span></h3>
+                <h3>Round {round.attempt} <span className="muted">/ {evidenceTypeLabel(round.evidence_type, evidenceTypes)}</span></h3>
                 <Pill>{round.candidates.length} candidates</Pill>
               </div>
               <div className="filter-line"><span>SERVER FILTER</span><code>{round.permission_filter}</code></div>

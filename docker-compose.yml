@@ -1,6 +1,12 @@
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        RAGOPS_INSTALL_INTEGRATIONS: ${RAGOPS_INSTALL_INTEGRATIONS:-false}
+    environment:
+      RAGOPS_DOMAIN_PROFILE: ${RAGOPS_DOMAIN_PROFILE:-}
+      RAGOPS_SAMPLE_DATA: ${RAGOPS_SAMPLE_DATA:-false}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

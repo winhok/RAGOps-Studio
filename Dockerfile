@@ -9,12 +9,15 @@ RUN npm run build
 FROM python:3.13-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOST=0.0.0.0 PORT=8000
-COPY backend/requirements.txt /app/backend/requirements.txt
+ARG RAGOPS_INSTALL_INTEGRATIONS=false
+COPY backend/requirements.txt backend/requirements-integrations.txt /app/backend/
 RUN pip install --no-cache-dir -r backend/requirements.txt \
+    && if [ "$RAGOPS_INSTALL_INTEGRATIONS" = "true" ]; then pip install --no-cache-dir -r backend/requirements-integrations.txt; fi \
     && useradd --create-home --uid 10001 ragops
 COPY backend /app/backend
 COPY scripts /app/scripts
 COPY data /app/data
+COPY examples /app/examples
 COPY --from=web-build /build/frontend/dist /app/frontend/dist
 RUN mkdir -p /app/.state /app/.secrets && chown -R ragops:ragops /app
 USER ragops

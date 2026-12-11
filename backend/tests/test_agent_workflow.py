@@ -67,7 +67,7 @@ def test_source_ids_cannot_be_invented(populated, admin):
     class Invented(LocalModels):
         def answer(self, question, evidence):
             return GroundedAnswer(status="answered", answer="Unsupported promise", source_ids=["made-up-chunk"])
-    populated.pipeline.models = Invented()
+    populated.pipeline.models = Invented(populated.profile)
     result = populated.pipeline.run(MULTI, admin)
     assert result.outcome == "refused"
     assert result.stop_reason == "invalid_source_ids"
@@ -78,7 +78,7 @@ def test_citations_must_cover_all_required_evidence(populated, admin):
     class Incomplete(LocalModels):
         def answer(self, question, evidence):
             return GroundedAnswer(status="answered", answer="Incomplete answer", source_ids=[evidence[0].id])
-    populated.pipeline.models = Incomplete()
+    populated.pipeline.models = Incomplete(populated.profile)
     result = populated.pipeline.run(MULTI, admin)
     assert result.stop_reason == "missing_citation_types"
     assert result.outcome == "refused"
@@ -90,7 +90,7 @@ def test_changed_source_rechecked_after_generation(populated, admin):
             result = super().answer(question, evidence)
             populated.store.delete(admin, evidence[0].document_id, evidence[0].version)
             return result
-    populated.pipeline.models = Changed()
+    populated.pipeline.models = Changed(populated.profile)
     result = populated.pipeline.run("退款金额超过多少需要人工审核？", admin)
     assert result.stop_reason == "source_changed_during_generation"
     assert not result.citations
@@ -100,7 +100,7 @@ def test_provider_failure_is_sanitized_and_trace_persisted(populated, admin):
     class Failed(LocalModels):
         def decide(self, question):
             raise RuntimeError("private provider secret must not escape")
-    populated.pipeline.models = Failed()
+    populated.pipeline.models = Failed(populated.profile)
     with pytest.raises(ProviderError) as caught:
         populated.pipeline.run("threshold?", admin)
     assert "private" not in str(caught.value)
@@ -111,7 +111,7 @@ def test_provider_failure_is_sanitized_and_trace_persisted(populated, admin):
 
 def test_search_tool_cannot_accept_a_client_principal(populated, admin):
     from pydantic import ValidationError
-    tool = RetrievalTool(populated.retriever, admin, 4)
+    tool = RetrievalTool(populated.retriever, admin, 4, profile=populated.profile)
     with pytest.raises(ValidationError):
         tool.invoke(dict(query="refund", evidence_type="review_rule", tenant_id="starlight"))
 
@@ -156,7 +156,7 @@ def test_failure_after_retrieval_retains_completed_trace_stages(populated, admin
     class FailedGeneration(LocalModels):
         def answer(self, question, evidence):
             raise ProviderError("Generation unavailable")
-    populated.pipeline.models = FailedGeneration()
+    populated.pipeline.models = FailedGeneration(populated.profile)
     with pytest.raises(ProviderError) as error:
         populated.pipeline.run(MULTI, admin)
     trace = populated.store.get_trace(admin, error.value.trace_id)

@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from app.core.models import EvidenceType
 
@@ -9,9 +9,9 @@ class StrictModel(BaseModel):
 class SaveDocumentRequest(StrictModel):
     title: str = Field(min_length=1, max_length=120)
     content: str = Field(min_length=1, max_length=150000)
-    department_id: str = Field(default='customer-service', pattern='^[a-zA-Z0-9_-]{1,64}$')
+    department_id: Annotated[str, Field(pattern='^[a-zA-Z0-9_-]{1,64}$')] | None = None
     visibility: Literal['company', 'department'] = 'company'
-    evidence_type: EvidenceType = 'general'
+    evidence_type: EvidenceType | None = None
     additional_evidence_types: list[EvidenceType] = Field(default_factory=list, max_length=8)
     effective_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     expires_at: datetime | None = None

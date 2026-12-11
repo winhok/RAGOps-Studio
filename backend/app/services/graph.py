@@ -6,12 +6,12 @@ from datetime import datetime
 from typing import TypedDict
 from pydantic import BaseModel, ConfigDict, Field
 from app.core.auth import can_read
+from app.core.domain import DomainProfile
 from app.core.errors import ConfigurationError, ProviderError
 from app.core.models import Decision, EvidenceAssessment, SearchRevision, EvidenceType, GroundedAnswer, Principal, utcnow
 from app.services.retrieval import hit_record
 from app.services.store import valid_dates
 from app.services.vector_index import permission_filter
-QUERY_HINTS = {'review_rule': '当前退款金额人工审核阈值 refund amount manual review threshold', 'material_requirement': '咖啡机申请退款材料订单号序列号照片 refund required documents serial number', 'arrival_rule': '退款审核通过后到账时间 refund arrival business days', 'maintenance_policy': '终身免费上门保养 maintenance lifetime service policy', 'finance_policy': '财务对账大额退款资金复核 finance refund review original payment history', 'service_workflow': '客服人工审核流程初审 support manual review workflow', 'promotion_policy': '企业活动优惠券 promotion discount policy', 'general': ''}
 
 class SearchArguments(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -23,9 +23,11 @@ class RetrievalTool:
     name = 'search_knowledge'
     args_schema = SearchArguments
 
-    def __init__(self, retriever, principal: Principal, top_k: int, use_langchain: bool=False):
+    def __init__(self, retriever, principal: Principal, top_k: int, *, profile: DomainProfile, use_langchain: bool=False):
 
         def search(query: str, evidence_type: EvidenceType):
+            if evidence_type not in profile.allowed_evidence_types:
+                raise ProviderError('Search requested evidence outside the domain profile')
             return retriever.retrieve(query, principal, evidence_type, top_k)
         self.search = search
         self.langchain_tool = None
@@ -68,12 +70,13 @@ def initial_state(query: str) -> GraphState:
 
 class WorkflowNodes:
 
-    def __init__(self, models, retriever, principal: Principal, store, *, max_searches=3, top_k=4, now=None, use_langchain=False):
+    def __init__(self, models, retriever, principal: Principal, store, *, profile: DomainProfile, max_searches=3, top_k=4, now=None, use_langchain=False):
         self.models, self.principal, self.store = (models, principal, store)
+        self.profile = profile
         self.max_searches = max_searches
         self.now = now or utcnow
         self.last_state = None
-        self.tool = RetrievalTool(retriever, principal, top_k, use_langchain)
+        self.tool = RetrievalTool(retriever, principal, top_k, profile=profile, use_langchain=use_langchain)
 
     def run_node(self, name, state):
         patch = getattr(self, name)(state)
@@ -87,11 +90,14 @@ class WorkflowNodes:
     def decide_request(self, state):
         started = time.perf_counter()
         decision = Decision.model_validate(self.models.decide(state['query']))
+        if not self.profile.allowed_evidence_types.issuperset(decision.required_evidence):
+            raise ProviderError('Routing decision requested evidence outside the domain profile')
         return {'route': decision.route, 'required_evidence': decision.required_evidence, 'missing_evidence': decision.required_evidence, 'clarification_question': decision.clarification_question, 'events': self.event(state, 'decide_request', decision.reason, route=decision.route), 'timings_ms': {**state['timings_ms'], 'decision': round((time.perf_counter() - started) * 1000, 2)}}
 
     def search_knowledge(self, state):
         evidence_type = state['missing_evidence'][0]
-        query = state['revised_queries'].get(evidence_type) or ((QUERY_HINTS[evidence_type] + '。 ') if QUERY_HINTS[evidence_type] else '') + state['query']
+        hint = self.profile.query_hint(evidence_type)
+        query = state['revised_queries'].get(evidence_type) or (f'{hint}. {state["query"]}' if hint else state['query'])
         hits, timing, scope_count = self.tool.invoke({'query': query, 'evidence_type': evidence_type})
         by_id = {h.chunk.id: h for h in state['candidates']}
         for hit in hits:
@@ -197,7 +203,7 @@ class WorkflowNodes:
                 reason = 'source_changed_during_generation'
         timings = {**state['timings_ms'], 'generation': round((time.perf_counter() - started) * 1000, 2)}
         if reason:
-            return {'outcome': 'refused', 'text': '当前资料不足，或答案未通过来源校验；本次不返回未经支持的业务结论。 / The answer could not be verified against current authorized sources.', 'citations': [], 'stop_reason': reason, 'timings_ms': timings, 'events': self.event(state, 'validate_sources', reason)}
+            return {'outcome': 'refused', 'text': 'The answer could not be verified against current authorized sources.', 'citations': [], 'stop_reason': reason, 'timings_ms': timings, 'events': self.event(state, 'validate_sources', reason)}
         citations = []
         for cid in ids:
             c = allowed[cid]
@@ -212,7 +218,7 @@ class WorkflowNodes:
 
     def refuse_answer(self, state):
         reason = 'search_budget_exhausted' if state['search_attempts'] >= self.max_searches else 'no_new_evidence'
-        return {'outcome': 'refused', 'text': '当前有效且有权限的知识库资料不足，无法回答这个问题。 / There is not enough current, authorized evidence to answer this question.', 'citations': [], 'stop_reason': reason, 'events': self.event(state, 'refuse_answer', reason, missing=state['missing_evidence'])}
+        return {'outcome': 'refused', 'text': 'There is not enough current, authorized evidence to answer this question.', 'citations': [], 'stop_reason': reason, 'events': self.event(state, 'refuse_answer', reason, missing=state['missing_evidence'])}
 
     @staticmethod
     def after_decision(state):

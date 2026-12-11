@@ -38,7 +38,7 @@ def test_irrelevant_shared_keywords_trigger_one_revision_then_grounded_answer(ru
             return [RetrievalHit(sources['travel'], 0.9)], {}, 2
         return original(query, *args)
     monkeypatch.setattr(runtime.retriever, 'retrieve', retrieve)
-    nodes = WorkflowNodes(ControlledAssessment(), runtime.retriever, admin, runtime.store, use_langchain=engine == 'langgraph')
+    nodes = WorkflowNodes(ControlledAssessment(), runtime.retriever, admin, runtime.store, profile=runtime.profile, use_langchain=engine == 'langgraph')
     result = build_rag_graph(nodes, engine).invoke(initial_state('How long do you retain uploaded documents?'))
     assert result['outcome'] == 'answered'
     assert len(queries) == result['search_attempts'] == 2
@@ -87,7 +87,7 @@ def test_equivalent_revision_is_not_searched_again(runtime, admin, publish, monk
 
 def test_assessment_cannot_invent_sources(runtime, admin, publish, monkeypatch):
     publish()
-    models = LocalModels()
+    models = LocalModels(runtime.profile)
     monkeypatch.setattr(models, 'assess', lambda *args: EvidenceAssessment(relevant_ids=['invented']))
     runtime.pipeline.models = models
     with pytest.raises(ProviderError) as error:
@@ -99,7 +99,7 @@ def test_assessment_cannot_invent_sources(runtime, admin, publish, monkeypatch):
 
 def test_assessment_failure_does_not_release_unchecked_answer(runtime, admin, publish, monkeypatch):
     publish()
-    models = LocalModels()
+    models = LocalModels(runtime.profile)
     def fail(*args):
         raise ProviderError('Assessment unavailable')
     monkeypatch.setattr(models, 'assess', fail)
@@ -120,7 +120,7 @@ def test_revoked_source_is_removed_before_model_assessment(runtime, admin, publi
         runtime.store.delete(admin, 'policy', 1)
         return result
     monkeypatch.setattr(runtime.retriever, 'retrieve', revoke)
-    models = LocalModels()
+    models = LocalModels(runtime.profile)
     monkeypatch.setattr(models, 'assess', lambda *args: pytest.fail('Revoked source reached assessment'))
     runtime.pipeline.models = models
     result = runtime.pipeline.run('Refund threshold?', admin)
@@ -128,7 +128,7 @@ def test_revoked_source_is_removed_before_model_assessment(runtime, admin, publi
 
 
 def test_empty_authorized_scope_does_not_rewrite_or_assess(runtime, admin, monkeypatch):
-    models = LocalModels()
+    models = LocalModels(runtime.profile)
     monkeypatch.setattr(models, 'assess', lambda *args: pytest.fail('No authorized evidence'))
     monkeypatch.setattr(models, 'revise_search', lambda *args: pytest.fail('No authorized scope'))
     runtime.pipeline.models = models

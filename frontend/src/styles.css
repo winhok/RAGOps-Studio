@@ -467,6 +467,9 @@ label input,label textarea,label select {
   font-size:9px;
   color:#889b89
 }
+.composer + .panel {
+  margin-top:22px
+}
 .sample-queries {
   display:flex;
   flex-wrap:wrap;

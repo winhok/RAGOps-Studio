@@ -6,6 +6,7 @@ This map connects the application's capabilities to their implementation and che
 
 | Capability | Implementation | Verification |
 |---|---|---|
+| Pluggable evidence taxonomy | `backend/app/core/domain.py`, `services/runtime.py`, `/api/session` and the React editor | Default general startup, SaaS publish-to-citation flow, bad configuration, unknown model/tool and document IDs |
 | Direct, clarify and retrieve routes | `backend/app/services/graph.py`, `backend/app/core/models.py` | Route selection, missing user input and zero-retrieval responses |
 | Bounded retrieval | Shared Python/LangGraph workflow nodes and `RetrievalTool` | Missing-type search order, search budget and stop conditions |
 | Relevance assessment and one query revision | `backend/app/services/providers.py`, `backend/app/services/graph.py` | Irrelevant candidates, distinct-query retry, repeated failure and provider-error contracts |
@@ -33,7 +34,7 @@ SQLite owns the active revision and its allowed chunk IDs. External index result
 |---|---|---|
 | Local hybrid retrieval | Persisted feature-hashed vectors, BM25, RRF and lexical reranking | Real corpus retrieval and deterministic ranking checks |
 | Milvus native hybrid retrieval | `MilvusHybridIndex`: dense vector, native BM25 and filtered RRF | Opt-in live test; requires a running service |
-| Qdrant retrieval | Filtered dense search with authorized local BM25/RRF | Adapter code; live deployment remains a separate check |
+| Qdrant retrieval | Filtered dense search with authorized local BM25/RRF | In-memory Qdrant SDK scope checks; remote deployment is a separate check |
 | Embedding providers | `Embeddings`: local, Zhipu and OpenAI-compatible HTTP | Batch ordering and dimension/response validation |
 | Zhipu reranking | `Reranker`: index/score validation and authorized candidates | Controlled HTTP contracts; live test is opt-in |
 | Chat providers | `ChatModels`: Zhipu, DeepSeek and OpenAI-compatible endpoints | Structured-output schemas, bounded retries and sanitized errors |

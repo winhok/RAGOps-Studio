@@ -1,0 +1,39 @@
+{
+  "name": "saas_sla",
+  "default_evidence_type": "general",
+  "evidence_types": [
+    {
+      "id": "sla_policy",
+      "description": "Service availability commitments, uptime targets and service-level agreements",
+      "query_hint": "service level agreement uptime availability commitment",
+      "keywords": ["sla", "uptime", "availability", "service level"]
+    },
+    {
+      "id": "security_controls",
+      "description": "Security and compliance controls such as encryption and access reviews",
+      "query_hint": "security controls encryption access review compliance",
+      "keywords": ["encryption", "security controls", "access review", "compliance"]
+    },
+    {
+      "id": "incident_response",
+      "description": "Incident reporting, escalation and notification timelines",
+      "query_hint": "incident response severity escalation notification",
+      "keywords": ["incident", "escalation", "notification"]
+    },
+    {
+      "id": "billing_terms",
+      "description": "Subscription, invoicing and other billing terms",
+      "query_hint": "subscription invoice billing terms",
+      "keywords": ["invoice", "billing", "subscription"]
+    },
+    {
+      "id": "general",
+      "description": "General knowledge supported by current sources"
+    }
+  ],
+  "direct_patterns": ["^(?:rewrite|rephrase|hello|hi|thanks)\\b"],
+  "query_framing_patterns": ["^(?:please\\s+)?(?:tell me\\s+|what (?:is|are)\\s+|how (?:does|do)\\s+)"],
+  "clarification_rules": [],
+  "threshold_rule": null,
+  "amount_patterns": []
+}

@@ -10,8 +10,6 @@ import { TraceView } from './features/traces/TraceView';
 import { EvaluationView } from './features/evaluation/EvaluationView';
 import { DocumentModal } from './features/documents/DocumentModal';
 
-const initialQuery = sampleQuestions[0][1];
-
 function formatError(error: unknown) {
   let message = error instanceof Error ? error.message : 'Request failed';
   if (error instanceof ApiError && error.traceId) message += ` · Trace ${error.traceId}`;
@@ -25,11 +23,12 @@ export default function App() {
   const [answer, setAnswer] = useState<ChatAnswer | null>(null);
   const [trace, setTrace] = useState<Trace | null>(null);
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
-  const [query, setQuery] = useState<string>(initialQuery);
+  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [modal, setModal] = useState<ModalState>(null);
+  const sampleData = session?.runtime.sample_data === true;
   const epochRef = useRef(0);
   const connectingRef = useRef(false);
 
@@ -66,6 +65,7 @@ export default function App() {
       ]);
       setSession(nextSession);
       setDocuments(nextDocuments);
+      setQuery(nextSession.runtime.sample_data === true ? sampleQuestions[0][1] : '');
     } catch (caught) {
       persistCredential('');
       setSession(null);
@@ -97,7 +97,7 @@ export default function App() {
     setTrace(null);
     setEvaluation(null);
     setModal(null);
-    setQuery(initialQuery);
+    setQuery('');
     setError('');
     setNotice('');
     setBusy(false);
@@ -149,7 +149,19 @@ export default function App() {
   }, [loadDocuments, runTask]);
 
   const publishDocument = useCallback(async (form: FormData) => {
+    if (!session) return;
     await runTask(async () => {
+      const evidenceType = String(form.get('evidence_type') ?? '');
+      const additionalEvidenceTypes = String(form.get('additional_evidence_types') ?? '').split(',').map((item) => item.trim()).filter(Boolean);
+      const allowedTypes = session.runtime.evidence_types;
+      if (!allowedTypes.includes(evidenceType)) {
+        throw new Error('Choose an evidence type from the current profile.');
+      }
+      const unsupportedTypes = additionalEvidenceTypes.filter((value) => !allowedTypes.includes(value));
+      if (unsupportedTypes.length) {
+        throw new Error(`Replace or remove ${unsupportedTypes.join(', ')} before publishing. These additional evidence types are outside the current profile.`);
+      }
+
       const id = String(form.get('id') || '');
       const version = String(form.get('expected_version') || '');
       const file = form.get('file') as File;
@@ -157,8 +169,8 @@ export default function App() {
         title: String(form.get('title')),
         department_id: String(form.get('department_id')),
         visibility: String(form.get('visibility')),
-        evidence_type: String(form.get('evidence_type')),
-        additional_evidence_types: String(form.get('additional_evidence_types') || '').split(',').map((item) => item.trim()).filter(Boolean),
+        evidence_type: evidenceType,
+        additional_evidence_types: additionalEvidenceTypes,
         effective_at: String(form.get('effective_at')),
         expires_at: String(form.get('expires_at') || '') || null,
         content: String(form.get('content')),
@@ -181,7 +193,7 @@ export default function App() {
       setModal(null);
       setNotice(result.status === 'skipped' ? 'No changes: skipped re-embedding.' : 'Source published successfully.');
     });
-  }, [loadDocuments, runTask]);
+  }, [loadDocuments, runTask, session]);
 
   const loadTrace = useCallback(async (traceId: string) => {
     await runTask(async () => {
@@ -190,10 +202,11 @@ export default function App() {
   }, [runTask]);
 
   const runEvaluation = useCallback(async () => {
+    if (!sampleData) return;
     await runTask(async () => {
       setEvaluation(await api<Evaluation>('/api/evaluate', { method: 'POST', body: JSON.stringify({ k: 5 }) }));
     });
-  }, [runTask]);
+  }, [runTask, sampleData]);
 
   const openEvaluationTrace = useCallback(async (traceId: string) => {
     await runTask(async () => {
@@ -218,7 +231,7 @@ export default function App() {
         </div>
         <div className="nav-label">WORKSPACE</div>
         <nav>
-          {(Object.keys(labels) as Tab[]).map((item) => (
+          {(Object.keys(labels) as Tab[]).filter((item) => item !== 'evaluation' || sampleData).map((item) => (
             <button key={item} data-nav={item} className={`nav-item ${tab === item ? 'active' : ''}`} onClick={() => setTab(item)}>
               <span>{icons[item]}</span>{labels[item]}{item === 'documents' ? <small>{documents.length}</small> : null}
             </button>
@@ -270,10 +283,10 @@ export default function App() {
               onDelete={deleteDocument}
             />
           ) : tab === 'trace' ? (
-            <TraceView trace={trace} busy={busy} onLoadTrace={loadTrace} />
-          ) : (
+            <TraceView trace={trace} evidenceTypes={runtime.evidence_types} busy={busy} onLoadTrace={loadTrace} />
+          ) : sampleData ? (
             <EvaluationView session={session} evaluation={evaluation} busy={busy} onRun={runEvaluation} onOpenTrace={openEvaluationTrace} />
-          )}
+          ) : null}
         </main>
         <footer className="footer"><span>RAGOps Studio · v0.2</span><span>Tenant-scoped access · Immutable document revisions</span></footer>
       </section>

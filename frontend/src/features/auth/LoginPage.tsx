@@ -57,8 +57,8 @@ export function LoginPage({ busy, error, notice, onConnect }: Props) {
           </form>
           <div className="login-help">
             <strong>First time running this installation?</strong>
-            <p>Initialize workspace identities and the sample corpus:</p>
-            <code>python scripts/bootstrap.py --with-sample-data</code>
+            <p>Run this command to initialize workspace identities.</p>
+            <code>python scripts/bootstrap.py</code>
             <p>Your generated credentials are stored locally in<br /><code>.secrets/access-credentials.txt</code>.</p>
           </div>
         </div>

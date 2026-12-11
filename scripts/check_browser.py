@@ -37,6 +37,8 @@ env = {
     'RAGOPS_STATE_DIR': str(work / 'state'),
     'RAGOPS_PRINCIPALS_FILE': str(work / 'identities/principals.json'),
     'RAGOPS_GRAPH_ENGINE': 'python',
+    'RAGOPS_DOMAIN_PROFILE': 'data/domain_profile.json',
+    'RAGOPS_SAMPLE_DATA': 'true',
     'RAGOPS_MODEL_PROVIDER': 'local',
     'RAGOPS_EMBEDDING_PROVIDER': 'hash',
     'RAGOPS_RERANK_PROVIDER': 'lexical',

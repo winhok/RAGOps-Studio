@@ -1,0 +1,95 @@
+{
+  "name": "bluewhale_demo",
+  "default_evidence_type": "general",
+  "evidence_types": [
+    {
+      "id": "review_rule",
+      "description": "Refund amount thresholds and manual review rules",
+      "query_hint": "当前退款金额人工审核阈值 refund amount manual review threshold",
+      "conditional_rules": [
+        {
+          "any_keywords": ["退款", "refund", "审核", "review", "approval"],
+          "exclude_keywords": ["多久到账", "arrival", "到账", "how long", "多久"]
+        },
+        {
+          "any_keywords": ["审核", "review", "threshold"],
+          "requires_any": ["退款", "refund", "审核", "review", "approval"]
+        }
+      ]
+    },
+    {
+      "id": "material_requirement",
+      "description": "Required documentation to submit a refund request",
+      "query_hint": "咖啡机申请退款材料订单号序列号照片 refund required documents serial number",
+      "keywords": ["材料", "序列号", "material", "documents", "evidence", "photo"]
+    },
+    {
+      "id": "arrival_rule",
+      "description": "Processing time after a refund is approved",
+      "query_hint": "退款审核通过后到账时间 refund arrival business days",
+      "keywords": ["到账", "arrival"],
+      "conditional_rules": [
+        {
+          "any_keywords": ["how long", "工作日", "多久"],
+          "requires_any": ["退款", "refund", "审核", "review", "approval"],
+          "exclude_keywords": ["客服", "初审", "财务"]
+        }
+      ]
+    },
+    {
+      "id": "maintenance_policy",
+      "description": "Equipment maintenance and service entitlements",
+      "query_hint": "终身免费上门保养 maintenance lifetime service policy",
+      "keywords": ["保养", "maintenance", "lifetime"]
+    },
+    {
+      "id": "finance_policy",
+      "description": "Finance reconciliation and review of payments",
+      "query_hint": "财务对账大额退款资金复核 finance refund review original payment history",
+      "keywords": ["财务", "对账", "资金复核", "finance"]
+    },
+    {
+      "id": "service_workflow",
+      "description": "Support ticket, complaint and escalation workflow",
+      "query_hint": "客服人工审核流程初审 support manual review workflow",
+      "keywords": ["工单", "客诉", "客服", "投诉", "complaint", "escalation", "ticket"]
+    },
+    {
+      "id": "promotion_policy",
+      "description": "Promotions, offers and discount policies",
+      "query_hint": "企业活动优惠券 promotion discount policy",
+      "keywords": ["活动", "促销", "优惠", "promotion", "discount"]
+    },
+    {
+      "id": "general",
+      "description": "Other knowledge supported by current sources"
+    }
+  ],
+  "direct_patterns": ["^(?:把[“\"']|请?改写|rewrite|rephrase|hello\\b|hi\\b|你好|谢谢|thanks\\b)"],
+  "query_framing_patterns": [
+    "^(?:please\\s+)?(?:tell me\\s+|what (?:is|are)\\s+|how (?:does|do)\\s+)",
+    "^(?:请问|请告诉我|我想知道)"
+  ],
+  "clarification_rules": [
+    {
+      "any_keywords": ["需要人工审核吗", "是否需要人工审核", "do i need", "requires review", "need manual review"],
+      "requires_any": ["退款", "refund", "审核", "review", "approval"],
+      "exclude_keywords": ["超过多少", "阈值", "threshold", "limit"],
+      "question": "请补充本次申请退款的金额。 / What is the refund amount?",
+      "reason": "The refund amount must be supplied by the user"
+    }
+  ],
+  "threshold_rule": {
+    "evidence_type": "review_rule",
+    "keywords": ["需要人工审核", "need manual review", "requires review"],
+    "patterns": ["(?:超过\\s*|(?:exceeds?|above|over)\\s*(?:CNY\\s*|¥\\s*)?)([\\d,]+(?:\\.\\d+)?)"],
+    "above": "需要人工审核。 / Manual review is required.",
+    "at_or_below": "按当前金额阈值，无需人工审核。 / The amount does not exceed the manual-review threshold."
+  },
+  "amount_patterns": [
+    "(?:金额|退款金额)\\s*(?:是|为|[:：])?\\s*([\\d,]+(?:\\.\\d+)?)",
+    "(?:¥|￥|CNY|RMB)\\s*([\\d,]+(?:\\.\\d+)?)",
+    "([\\d,]+(?:\\.\\d+)?)\\s*元",
+    "(?:refund(?:\\s+amount)?(?:\\s+of)?|amount)\\s*(?:is|of|:)?\\s*([\\d,]+(?:\\.\\d+)?)"
+  ]
+}

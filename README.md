@@ -1,6 +1,13 @@
-# RAGOps Studio
-
-**Enterprise knowledge workflows with governed sources, inspectable retrieval, and verifiable citations.**
+<div align="center">
+  <h1>RAGOps Studio</h1>
+  <p><strong>Governed agentic RAG with inspectable retrieval and verifiable citations.</strong></p>
+  <p>English · <a href="README.zh-CN.md">简体中文</a></p>
+  <p>
+    <a href="https://github.com/winhok/RAGOps-Studio/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/winhok/RAGOps-Studio/actions/workflows/ci.yml/badge.svg"></a>
+    <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
+    <a href="https://winhok.xyz/projects/ragops"><img alt="Live Demo" src="https://img.shields.io/badge/demo-Live-147d64"></a>
+  </p>
+</div>
 
 RAGOps Studio is a runnable enterprise RAG application with a React operations console and a FastAPI backend. Manage knowledge sources, inspect how an answer was retrieved, and verify its citations against the current documents the user is authorized to read.
 
@@ -72,7 +79,7 @@ source .venv/bin/activate
 python -m pip install -r backend/requirements-dev.txt
 cp .env.example .env
 python scripts/bootstrap.py --with-sample-data
-python scripts/serve.py
+python scripts/serve.py --with-sample-data
 ```
 
 The API is available at `http://127.0.0.1:8000`.
@@ -93,7 +100,7 @@ Vite runs at `http://127.0.0.1:5173` and proxies `/api` and `/health` to the Fas
 ```bash
 npm install --prefix frontend
 npm run build --prefix frontend
-python scripts/serve.py
+python scripts/serve.py --with-sample-data
 ```
 
 After the Vite build, open `http://127.0.0.1:8000`. FastAPI serves the compiled React application from `frontend/dist`.
@@ -103,6 +110,42 @@ Copy a locally generated credential from `.secrets/access-credentials.txt` into 
 The default profile performs real ingestion, BM25/vector retrieval, RRF fusion, access checks, revision updates and local API calls. Its router is rule-based, embeddings use feature hashing, reranking and relevance checks are lexical, and answers are extractive. Local query revision only removes question framing; it does not invent synonyms or facts. It does **not** emulate a remote LLM, a learned semantic embedding model or a running Milvus service. The selected runtime is shown in the UI.
 
 Word uploads preserve body order, heading levels, list items and tables in the stored Markdown. Long tables repeat their headers across chunks; oversized rows fail before replacing a published revision. A synthetic upload can be generated with `python scripts/create_demo_document.py /tmp/ragops-document-demo.docx` and used in the [document-to-citation walkthrough](docs/walkthrough.md#document-to-citation-demonstration).
+
+## Domain profiles
+
+No `RAGOPS_DOMAIN_PROFILE` means the application starts with one `general` evidence type, English routing rules, and an empty knowledge base on fresh state. Run `python scripts/bootstrap.py` (without `--with-sample-data`) to generate local sign-in credentials, then publish sources through the admin console or API.
+
+| Profile | Configuration | Use |
+|---|---|---|
+| General | Unset `RAGOPS_DOMAIN_PROFILE` | Domain-neutral local or hosted retrieval |
+| Synthetic demo | `data/domain_profile.json` | Eight evidence types, bilingual routing and a repeatable sample corpus |
+| SaaS / compliance | `examples/saas-sla-profile.json` | English SLA, security controls, incidents and billing |
+
+Set `RAGOPS_DOMAIN_PROFILE` to a JSON file; relative paths are resolved from the repository root. Set `RAGOPS_SAMPLE_DATA=true` only for the bundled demonstration. The `serve.py --with-sample-data` shortcut selects the bundled demo profile and sample UI; it does not publish documents. With the SaaS profile selected, publish an English policy under `sla_policy` and ask for the service uptime commitment.
+
+Each profile declares its name, default evidence type and evidence definitions (`id`, `description`, `query_hint`, `keywords`, `conditional_rules`). A conditional keyword rule matches any `any_keywords`, requires a match from `requires_any` when present, and does not match `exclude_keywords`. Optional direct and query-framing patterns, clarification rules, numeric extraction and threshold rules can be added without editing the engine. Numeric patterns capture the number in one group; a threshold is read from a retrieved source, not from configuration. IDs match `^[a-z][a-z0-9_]{0,63}$`; `general`, when declared, is the broad query type within the active taxonomy. Invalid configurations fail at startup. Unknown document or model-selected types are rejected before publication or retrieval.
+
+## OpenAI & Qdrant profile
+
+The OpenAI-compatible chat and embedding adapters are selectable independently; Qdrant is optional. Install `backend/requirements-integrations.txt` for the Qdrant client. Start a Qdrant instance and set `QDRANT_URL` to an address the application can reach.
+
+```dotenv
+RAGOPS_DOMAIN_PROFILE=examples/saas-sla-profile.json
+RAGOPS_MODEL_PROVIDER=openai
+RAGOPS_EMBEDDING_PROVIDER=openai
+OPENAI_BASE_URL=https://api.openai.com/v1
+OPENAI_API_KEY=<your-account-key>
+CHAT_MODEL=gpt-4.1-mini
+EMBEDDING_MODEL=text-embedding-3-small
+EMBEDDING_DIMENSIONS=512
+RAGOPS_VECTOR_BACKEND=qdrant
+QDRANT_URL=http://127.0.0.1:6333
+# QDRANT_API_KEY=<your-collection-key>
+RAGOPS_STATE_DIR=./.state-openai-qdrant
+VECTOR_COLLECTION=ragops_saas_512
+```
+
+Choose account-accessible model IDs. An alternative base URL must support JSON-object mode on `/chat/completions` and the selected `dimensions` on `/embeddings`. Keep `RAGOPS_RERANK_PROVIDER=lexical` for this configuration. Publish sources after switching to the new state directory and collection; do not mix vectors across embedding endpoints or dimensions. Qdrant receives only the tenant and authorized chunk IDs; lexical retrieval and RRF remain in the application. See [operations and rollback](docs/OPERATIONS.md#switching-profiles-embeddings-or-vector-databases). Local verification uses SDK and HTTP fixtures, not a hosted OpenAI or Qdrant account.
 
 ## LangGraph / Milvus / Zhipu profile
 

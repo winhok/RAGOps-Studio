@@ -1,6 +1,6 @@
 import type { ChangeEvent, FormEvent } from 'react';
 import type { ChatAnswer, DocumentRecord, Session, Trace } from '../../types';
-import { label, Pill, sampleQuestions } from '../../ui';
+import { evidenceTypeLabel, label, Pill, sampleQuestions } from '../../ui';
 import { Timeline } from '../traces/Timeline';
 
 interface Props {
@@ -57,7 +57,7 @@ function EvidenceColumn({ session, answer, onOpenSource }: Pick<Props, 'session'
           >
             <div className="source-top"><span className="source-number">{index + 1}</span><Pill>v{citation.version}</Pill></div>
             <strong>{citation.title}</strong>
-            <small>{label(citation.evidence_type)}</small>
+            <small>{evidenceTypeLabel(citation.evidence_type, session.runtime.evidence_types)}</small>
             <p>{citation.content.slice(0, 210)}{citation.content.length > 210 ? '…' : ''}</p>
             <span className="source-link">Open exact source ↗</span>
           </button>
@@ -94,7 +94,7 @@ export function AskWorkspace(props: Props) {
   return (
     <>
       <div className="page-heading">
-        <div><span className="eyebrow">AGENTIC KNOWLEDGE WORKFLOW</span><h1>Answers you can audit.</h1><p>Ask a policy question. Inspect the decision, evidence and source.</p></div>
+        <div><span className="eyebrow">AGENTIC KNOWLEDGE WORKFLOW</span><h1>Answers you can audit.</h1><p>Ask about your workspace knowledge and inspect the evidence behind the answer.</p></div>
         <div className="heading-mark">◈</div>
       </div>
       <div className="stat-row">
@@ -107,18 +107,20 @@ export function AskWorkspace(props: Props) {
           <div className="panel composer">
             <div className="panel-heading"><h3>Ask a question</h3><Pill type="green">Authenticated scope</Pill></div>
             <form id="query-form" onSubmit={submit}>
-              <textarea id="query" maxLength={2000} rows={4} aria-label="Question" value={query} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onQueryChange(event.target.value)} />
+              <textarea id="query" maxLength={2000} rows={4} aria-label="Question" placeholder="Enter a question" value={query} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onQueryChange(event.target.value)} />
               <div className="composer-bottom">
                 <span>⌕ &nbsp; {session.principal.tenant_id} / {session.principal.department_id}</span>
-                <button className="button primary" disabled={busy}>{busy ? 'Searching & validating…' : 'Run query ↗'}</button>
+                <button className="button primary" disabled={busy || !query.trim()}>{busy ? 'Searching & validating…' : 'Run query ↗'}</button>
               </div>
             </form>
           </div>
-          <div className="sample-queries">
-            {sampleQuestions.map(([title, value], index) => (
-              <button key={title} data-question={index} onClick={() => onSampleSelect(value)} disabled={busy}>{title} <span>↗</span></button>
-            ))}
-          </div>
+          {runtime.sample_data === true ? (
+            <div className="sample-queries">
+              {sampleQuestions.map(([title, value], index) => (
+                <button key={title} data-question={index} onClick={() => onSampleSelect(value)} disabled={busy}>{title} <span>↗</span></button>
+              ))}
+            </div>
+          ) : null}
           {answer ? <AnswerPanel answer={answer} onNavigateTrace={onNavigateTrace} /> : (
             <div className="panel empty-answer"><span className="empty-symbol">⌁</span><h3>Your answer, with its evidence.</h3><p>The workflow can answer, ask for clarification,<br />or stop when current evidence is insufficient.</p></div>
           )}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 import time
 from dataclasses import asdict
+from app.core.domain import DomainProfile
 from app.core.models import Principal
 from app.core.errors import ProviderError
 from dataclasses import replace
@@ -8,12 +9,15 @@ from app.services.vector_index import permission_filter
 
 class HybridRetriever:
 
-    def __init__(self, store, embeddings, index, reranker):
+    def __init__(self, store, embeddings, index, reranker, *, profile: DomainProfile):
+        self.profile = profile
         self.store, self.embeddings, self.index, self.reranker = (store, embeddings, index, reranker)
 
     def retrieve(self, query: str, principal: Principal, evidence_type: str, top_k: int=4):
         started = time.perf_counter()
-        chunks = self.store.snapshot(principal, evidence_type)
+        if evidence_type not in self.profile.allowed_evidence_types:
+            raise ProviderError('Search requested evidence outside the domain profile')
+        chunks = self.store.snapshot(principal, evidence_type, allowed_evidence_types=self.profile.allowed_evidence_types)
         acl_ms = (time.perf_counter() - started) * 1000
         if not chunks:
             return ([], {'acl': round(acl_ms, 2), 'embedding': 0, 'retrieval': 0, 'rerank': 0}, 0)

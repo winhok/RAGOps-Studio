@@ -1,10 +1,9 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-EvidenceType = Literal['review_rule', 'material_requirement', 'arrival_rule', 'maintenance_policy', 'finance_policy', 'service_workflow', 'promotion_policy', 'general']
-EVIDENCE_TYPES = ('review_rule', 'material_requirement', 'arrival_rule', 'maintenance_policy', 'finance_policy', 'service_workflow', 'promotion_policy', 'general')
+EvidenceType = Annotated[str, Field(pattern=r'^[a-z][a-z0-9_]{0,63}$')]
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)

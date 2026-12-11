@@ -37,9 +37,13 @@ def create_credentials(path: Path):
 def seed(runtime, root: Path=ROOT) -> int:
     from app.api.schemas import SaveDocumentRequest
     from app.core.models import Principal
-    from app.core.errors import NotFound
+    from app.core.errors import ConfigurationError, NotFound
+    rows = json.loads((root / 'data/corpus.json').read_text(encoding='utf-8'))
+    evidence_types = {kind for row in rows for kind in (row['evidence_type'], *row.get('additional_evidence_types', []))}
+    if not runtime.profile.allowed_evidence_types.issuperset(evidence_types):
+        raise ConfigurationError('The sample corpus requires its bundled domain taxonomy')
     count = 0
-    for row in json.loads((root / 'data/corpus.json').read_text(encoding='utf-8')):
+    for row in rows:
         principal = Principal(user_id='corpus-loader', name='Corpus loader', tenant_id=row['tenant_id'], department_id='platform', role='admin')
         try:
             runtime.store.versions(principal, row['id'])
@@ -63,11 +67,15 @@ def main():
     create_credentials(settings.principals_file)
     if args.with_sample_data:
         from app.services.runtime import Runtime
-        runtime = Runtime(settings)
+        configured = settings.model_copy(update={'domain_profile': settings.domain_profile or Path('data/domain_profile.json')})
+        runtime = Runtime(configured)
         try:
             print(f'Published {seed(runtime)} new source documents. Existing sources were not changed.')
         finally:
             runtime.close()
-    print('Start the service with: python scripts/serve.py')
+    demo = ' --with-sample-data' if args.with_sample_data and settings.domain_profile is None else ''
+    print(f'Start the service with: python scripts/serve.py{demo}')
+    if args.with_sample_data and settings.domain_profile is not None:
+        print('Set RAGOPS_SAMPLE_DATA=true to enable the sample UI and evaluation.')
 if __name__ == '__main__':
     main()
